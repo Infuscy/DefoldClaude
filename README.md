@@ -158,8 +158,10 @@ versions, the backend and the output of the `status` tool. Report security probl
 **What happens next:**
 
 - On your first contribution, CI starts once the maintainer approves the run.
-- Three checks must pass: `test` (typecheck, unit tests, bundle and manifest checks on Linux), `test-windows`, and
-  `node20-smoke` (starts the server on Node 20, the oldest version users can run).
+- Four checks must pass: `test` (typecheck, unit tests, bundle and manifest checks on Linux), `test-windows`,
+  `node20-smoke` (starts the server on Node 20, the oldest version users can run), and `dependency-review` (npm
+  packages the pull request adds or changes must have no known vulnerabilities and an allowed license). CodeQL also
+  scans every pull request, and one that adds a high-severity alert cannot be merged.
 - The maintainer reviews the pull request and squash-merges it once CI passes and all review threads are resolved.
   If only the bundles are out of date, the maintainer may rebuild them on your branch, so keep "Allow edits by
   maintainers" ticked.
