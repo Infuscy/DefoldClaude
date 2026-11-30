@@ -70,6 +70,68 @@ export const runInput = z.object({
     .describe('For action=attach: engine service port (default 8001; engines started with a dynamic port print "Engine service started on port N").'),
 });
 
+const breakpoint = z.object({
+  path: z.string().describe('Lua file with the line: a .script, .gui_script, .render_script or .lua resource such as /main/player.script (absolute paths inside the project work too).'),
+  line: z.number().int().min(1).describe('1-based line number. It must hold code: blank and comment-only lines are never hit.'),
+  condition: z.string().optional().describe('Lua expression evaluated in that frame; stop only when it is true, e.g. "self.hp <= 0".'),
+  hit_count: z.number().int().min(1).optional().describe('Stop only on this visit of the line (counting visits where condition is true).'),
+  log: z
+    .string()
+    .optional()
+    .describe('Logpoint: write this message to the game log instead of stopping; {expression} is replaced by its value, e.g. "hp={self.hp} dt={dt}".'),
+});
+
+export const debugInput = z.object({
+  project,
+  action: z
+    .enum(['start', 'attach', 'breakpoints', 'continue', 'step_over', 'step_in', 'step_out', 'pause', 'wait', 'stack', 'evaluate', 'detach'])
+    .describe(
+      'start = build and launch the headless engine with the debugger and breakpoints set before any script runs; attach = add the debugger to the game already running; ' +
+        'breakpoints = replace the breakpoint list; continue / step_over / step_in / step_out = resume from a pause; pause = stop wherever Lua runs next; ' +
+        'wait = wait for a breakpoint without resuming; stack = call stack and variables; evaluate = run Lua in a paused frame; detach = disconnect and let the game run.',
+    ),
+  breakpoints: z
+    .array(breakpoint)
+    .max(200)
+    .optional()
+    .describe('For start, attach and breakpoints: the complete breakpoint list. It replaces the previous one; [] clears all.'),
+  break_on_error: z
+    .boolean()
+    .optional()
+    .describe('Pause on uncaught Lua errors before the stack unwinds, to read the variables at the error. Default true for start and attach; action=breakpoints changes it.'),
+  wait_seconds: z
+    .number()
+    .min(0)
+    .max(60)
+    .default(5)
+    .describe('For start, attach, continue, the steps, pause and wait: how long to wait for Lua to pause before reporting that the game is running.'),
+  frame: z.number().int().min(0).default(0).describe('For stack and evaluate: stack frame number from the stack listing (0 = where it paused).'),
+  expression: z
+    .string()
+    .optional()
+    .describe('For evaluate: Lua expression or statements, run in the frame with its locals, upvalues and self, e.g. "self.velocity" or "#self.enemies". Assignments and calls really happen.'),
+  depth: z
+    .number()
+    .int()
+    .min(0)
+    .max(4)
+    .default(1)
+    .describe('Levels of table contents to show: of the evaluate result, and of self in stack and pause reports (other tables show their size).'),
+  collection: z.string().optional().describe('For start: boot into this collection instead of the main one, e.g. /levels/level3.collection.'),
+  config: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+    .optional()
+    .describe('For start: game.project overrides for this run as {"section.key": value}, as with run action=start.'),
+  host: z.string().optional().describe('For attach: address of the Lua debugger (default: the address of the running game).'),
+  port: z
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .optional()
+    .describe('For attach: port of a Lua debugger that already listens (an engine started with --config=debugger.enabled=1). Without it, attach starts the listener in the running game.'),
+});
+
 export const logsInput = z.object({
   project,
   cursor: z.number().int().min(0).optional().describe('Return only lines after this cursor (from a previous call).'),

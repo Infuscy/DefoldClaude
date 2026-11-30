@@ -23,7 +23,11 @@ export const logsTool = defineTool({
     const truncated = entries.length > args.max_lines;
     const shown = truncated ? entries.slice(entries.length - args.max_lines) : entries;
     const folded = entries.length < lines.length ? `, ${entries.length} after folding repeats` : '';
-    const state = session.exited ? `exited (code ${session.exited.code ?? '?'})` : 'running';
+    const state = session.exited
+      ? `exited (code ${session.exited.code ?? '?'})`
+      : session.debug?.paused
+        ? `paused in the Lua debugger at ${session.debug.stopSummary()}`
+        : 'running';
     const parts = [
       `Game ${state} via ${session.backend}. ${lines.length} line(s)${folded}${truncated ? ` (showing the last ${shown.length}; narrow with cursor/level/grep)` : ''}.`,
       shown.map((l) => l.text).join('\n'),

@@ -39,6 +39,21 @@ export interface EngineSession {
   launchConfig?: string[];
   /** Content hashes of build/agent outputs, used to find what changed for hot reload. */
   manifest?: Map<string, FileStamp>;
+  /** Port of the engine's Lua debugger (DAP) listener, once it printed one. */
+  debuggerPort?: number;
+  /** The Lua debugger connected to this engine (debug tool). */
+  debug?: EngineDebugger;
+}
+
+/** A Lua debugger connected to an engine (implemented in debugger.ts). */
+export interface EngineDebugger {
+  /** Stopped at a breakpoint, step or error: the engine runs no frames and answers no requests until it resumes. */
+  readonly paused: boolean;
+  readonly closed: boolean;
+  /** Where Lua is paused, e.g. "/main/player.script:12 (breakpoint)". */
+  stopSummary(): string;
+  /** Disconnect; the engine resumes and keeps running. */
+  detach(): Promise<void>;
 }
 
 interface FileStamp {
@@ -72,11 +87,32 @@ export function isLocalEngine(session: EngineSession): boolean {
 
 /** The line a debug engine prints once its service (reload, scene graph, commands) listens. */
 const SERVICE_PORT = /Engine service started on port (\d+)/;
+/** The line a 1.14.1+ debug engine prints when its Lua debugger listens (the editor matches the same text). */
+export const DEBUGGER_PORT = /Lua DAP debugger (?:listening on [^\s]+:|port: )(\d+)/;
 
-/** Make `session` the project's current one, closing the log stream of the one it replaces. */
+/** Command-line overrides that start the Lua debugger on a free port and hold scripts until a client configured it. */
+const DEBUGGER_CONFIG = ['debugger.enabled=1', 'debugger.port=0', 'debugger.wait=1'];
+
+function debuggerAttached(session: EngineSession): boolean {
+  return !!session.debug && !session.debug.closed;
+}
+
+/** Why the engine cannot answer right now: it is paused in the Lua debugger. Undefined when it can. */
+export function pausedInDebugger(session: EngineSession): string | undefined {
+  if (!session.debug?.paused) return undefined;
+  return (
+    `The game is paused in the Lua debugger at ${session.debug.stopSummary()}: the engine runs no frames and answers no requests until it resumes. ` +
+    'Use debug action=continue (or a step) to resume, or debug action=detach to let it run.'
+  );
+}
+
+/** Make `session` the project's current one, closing the log stream and debugger of the one it replaces. */
 function setSession(session: EngineSession): void {
   const old = sessions.get(session.projectRoot);
-  if (old && old !== session) closeLogStream(old);
+  if (old && old !== session) {
+    closeLogStream(old);
+    void old.debug?.detach().catch(() => {});
+  }
   sessions.set(session.projectRoot, session);
 }
 
@@ -93,7 +129,12 @@ addRuntimeSummaryProvider(() => {
   return {
     text:
       'Running games:\n' +
-      running.map((s) => `  ${s.projectRoot} via ${s.backend}${s.serviceUrl ? ` (engine service ${s.serviceUrl})` : ''}${s.pid ? ` pid ${s.pid}` : ''}`).join('\n'),
+      running
+        .map((s) => {
+          const debug = debuggerAttached(s) ? `, Lua debugger attached${s.debug!.paused ? `, paused at ${s.debug!.stopSummary()}` : ''}` : '';
+          return `  ${s.projectRoot} via ${s.backend}${s.serviceUrl ? ` (engine service ${s.serviceUrl})` : ''}${s.pid ? ` pid ${s.pid}` : ''}${debug}`;
+        })
+        .join('\n'),
   };
 });
 
@@ -101,13 +142,22 @@ onShutdown(async () => {
   for (const s of sessions.values()) if (s.backend === 'bob' && !s.exited) await stopSession(s);
 });
 
-/** Launch dmengine on the headless build output (build/agent). The caller builds first. */
-export async function startHeadless(install: DefoldInstall, project: DefoldProject, launchConfig: string[] = []): Promise<EngineSession> {
+/**
+ * Launch dmengine on the headless build output (build/agent). The caller builds first. With `debug`, the engine starts
+ * its Lua debugger on a free port (debuggerPort, once printed) and runs no script until a client configured it.
+ */
+export async function startHeadless(
+  install: DefoldInstall,
+  project: DefoldProject,
+  launchConfig: string[] = [],
+  options: { debug?: boolean } = {},
+): Promise<EngineSession> {
   const existing = sessions.get(project.root);
   if (existing && !existing.exited) await stopSession(existing);
 
   const exe = await resolveEngineBinary(install, project.root);
-  const overrides = launchConfig.map((kv) => `--config=${kv}`);
+  // Debugger flags stay out of launchConfig: a later run action=restart starts the game without the debugger.
+  const overrides = [...launchConfig, ...(options.debug ? DEBUGGER_CONFIG : [])].map((kv) => `--config=${kv}`);
   const args = [`--config=resource.uri=${AGENT_BUILD_DIR}`, '--config=display.focus_on_show=0', ...overrides, `${AGENT_BUILD_DIR}/game.projectc`];
   const child = spawn(exe, args, {
     cwd: project.root,
@@ -137,6 +187,8 @@ export async function startHeadless(install: DefoldInstall, project: DefoldProje
       const m = SERVICE_PORT.exec(line);
       if (m) session.serviceUrl = `http://127.0.0.1:${m[1]}`;
     }
+    const d = DEBUGGER_PORT.exec(line);
+    if (d) session.debuggerPort = Number(d[1]);
   };
   const output = [readLines(child.stdout, onLine), readLines(child.stderr, onLine)];
   child.on('exit', (code, signal) => {
@@ -236,7 +288,8 @@ export async function syncEditorConsole(session: EngineSession): Promise<void> {
   session.logs.appendLines(lines.slice(session.consoleSeen));
   session.consoleSeen = lines.length;
   session.consoleTail = lines[lines.length - 1];
-  if (session.serviceUrl && !(await pingEngine(session.serviceUrl))) session.exited ??= { code: null, signal: null };
+  // A connected debugger means the engine is alive, even while it is paused and answers no pings.
+  if (session.serviceUrl && !debuggerAttached(session) && !(await pingEngine(session.serviceUrl))) session.exited ??= { code: null, signal: null };
 }
 
 /** Find the engine service of a game the user started from the editor (from its console output). */
@@ -272,6 +325,8 @@ export async function postToEngine(session: EngineSession, target: string, body:
 
 export async function stopSession(session: EngineSession): Promise<void> {
   if (session.exited) return;
+  // A paused engine cannot process the exit message: detach first, which resumes it.
+  if (session.debug) await session.debug.detach().catch((err) => logDebug('debugger detach failed', err));
   try {
     if (session.serviceUrl) await postToEngine(session, '@system/exit', encodeExit(0));
   } catch (err) {
@@ -293,6 +348,16 @@ export async function stopSession(session: EngineSession): Promise<void> {
     session.exited ??= { code: 0, signal: null };
     closeLogStream(session);
   }
+}
+
+/** Kill an engine this server started without asking it to exit (it may be blocked, e.g. waiting for a debugger). */
+export async function killSession(session: EngineSession): Promise<void> {
+  if (session.exited || !session.child) return;
+  await killTree(session.child.pid);
+  const deadline = Date.now() + 3000;
+  while (!session.exited && Date.now() < deadline) await sleep(50);
+  session.exited ??= { code: null, signal: 'SIGKILL' };
+  unregisterEngine(session.child.pid);
 }
 
 export async function engineCommand(session: EngineSession, command: string, width?: number, height?: number): Promise<string> {

@@ -1,6 +1,6 @@
 ---
 name: defold-run-debug
-description: Build, run, test and debug a Defold game - compile errors, Lua runtime errors and tracebacks, game not behaving as expected, nothing visible on screen, input or collisions not working, checking the result visually with screenshots, hot reload while iterating, playtesting a feature. Use when the user wants to run or test their Defold game or when something fails at build time or runtime.
+description: Build, run, test and debug a Defold game - compile errors, Lua runtime errors and tracebacks, game not behaving as expected, nothing visible on screen, input or collisions not working, checking the result visually with screenshots, hot reload while iterating, breakpoints and stepping through Lua code, playtesting a feature. Use when the user wants to run or test their Defold game or when something fails at build time or runtime.
 ---
 
 # Running and debugging a Defold game
@@ -50,6 +50,42 @@ For multi-step playtests, delegate to the `defold-playtester` agent so screensho
 conversation.
 
 Add temporary `print("[dbg] ...", value)` lines to trace logic, read them with `logs grep=[dbg]`, then remove them.
+For anything that takes more than one round of prints, use breakpoints instead.
+
+## Breakpoints (Defold 1.14.1+)
+
+The `debug` tool pauses the game's Lua code so you can look at the actual values. Use it when the logs and the
+error list do not explain the problem: a value is wrong and you cannot tell where it changes, a branch is taken (or
+not) unexpectedly, or an error's cause is not visible from its message and traceback. A plain error with a clear
+message is faster to fix from the traceback.
+
+- `debug action=start breakpoints=[{"path": "/main/player.script", "line": 42}]` builds and launches the headless
+  engine with the breakpoints installed before any script runs, so breakpoints in `init` are hit. It replaces a
+  running game and takes `collection` and `config` like `run action=start`.
+- `debug action=attach` adds the debugger to the game that is already running (started with `run`, from the Defold
+  editor, or on a device attached with `run action=attach`). Code that already ran is not seen again.
+- Breakpoint options: `condition` (a Lua expression such as `"self.hp <= 0"`), `hit_count` (stop on that visit only),
+  and `log`, which turns it into a logpoint: `"hp={self.hp}"` is written to the game log each time the line runs,
+  without stopping. A logpoint is a print you never have to remove. The line must hold code; the tool warns about
+  blank and comment lines, and a breakpoint stays "pending" until its line has run once.
+- Uncaught Lua errors also pause the game (`break_on_error`, on by default), before the error unwinds: the report
+  shows the variables at the failing line.
+- Each pause reports where Lua stopped, the stack (`#0` is the current frame) and that frame's locals and upvalues,
+  with the fields of `self`. From there:
+  - `evaluate expression="self.target"` runs Lua in the paused frame (`frame=1` for its caller, `depth` for nested
+    tables). Assignments and calls really happen: `self.hp = 100` changes the running game.
+  - `step_over`, `step_in`, `step_out` and `continue` move on; `stack frame=N` shows another frame's variables.
+  - `breakpoints` replaces the whole list while the game runs or is paused (`[]` clears it).
+- When nothing pauses within `wait_seconds` (default 5), make the game reach that code, for example with `input`,
+  then call `debug action=wait`. `debug action=pause` stops wherever Lua runs next.
+- While Lua is paused the whole engine is frozen: nothing renders and the engine service does not answer, so
+  `screenshot`, `input`, `inspect`, `run action=reload` and `run action=command` refuse until you continue, step or
+  detach. `logs` still shows what was written before the pause.
+- Finish with `debug action=detach` (the game keeps running) or `run action=stop`. `run action=restart` starts the
+  game without the debugger.
+- Defold versions before 1.14.1, release builds and HTML5 builds have no debugger; trace with `print` there.
+- Attaching to a game on another device makes its debugger listen on that device's network. It can run any Lua and
+  has no password, so only do it on a trusted network.
 
 ## Reading common errors
 

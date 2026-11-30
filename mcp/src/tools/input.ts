@@ -11,7 +11,7 @@ import {
   windowSize,
   type InputReceipt,
 } from '../runtime/bridge.js';
-import { isRunning, sleep, syncEditorConsole } from '../runtime/engine.js';
+import { isRunning, pausedInDebugger, sleep, syncEditorConsole } from '../runtime/engine.js';
 import { compactLog, formatErrors, headTail } from '../runtime/logs.js';
 import { downscalePng } from '../util/png.js';
 import { requireProject } from './common.js';
@@ -36,6 +36,8 @@ export const inputTool = defineTool({
     const project = requireProject(args.project);
     const session = await currentSession(project);
     if (!isRunning(session)) return errorResult('The game is not running. Start it with run action=start.');
+    const paused = pausedInDebugger(session);
+    if (paused) return errorResult(paused);
     const health = await bridgeHealth(session);
     if (!health) return errorResult(NO_BRIDGE);
 
@@ -91,19 +93,23 @@ export const inputTool = defineTool({
     }
 
     const final = await waitForInput(session, receipt.input_id, 5000 + (args.hold ?? 0) * 1000 + args.duration * 1000);
-    await sleep(args.wait_ms);
+    // The input can run into a breakpoint: the engine then answers nothing until the debugger resumes it.
+    const pausedNow = pausedInDebugger(session);
+    if (!pausedNow) await sleep(args.wait_ms);
     if (session.backend === 'editor') await syncEditorConsole(session).catch(() => {});
     const { lines } = session.logs.query({ after: cursor, max: Number.POSITIVE_INFINITY });
     const shown = headTail(compactLog(lines, { tracebacks: false }), 40, 20);
     const text = [
-      `Sent ${what}: ${final.state}${final.reason ? ` (${final.reason})` : ''}.`,
+      pausedNow
+        ? `Sent ${what}. ${pausedNow.replace('The game is paused', 'The game then paused')}`
+        : `Sent ${what}: ${final.state}${final.reason ? ` (${final.reason})` : ''}.`,
       formatErrors(session.logs.errors(cursor), { scope: 'since the input' }),
       shown.length ? `Log since the input:\n${shown.join('\n')}` : 'No new log output.',
       `Log cursor: ${session.logs.cursor}`,
     ]
       .filter(Boolean)
       .join('\n\n');
-    if (args.screenshot) {
+    if (args.screenshot && !pausedNow) {
       try {
         const shot = downscalePng(await bridgeScreenshot(session), 768);
         return imageResult(shot.png.toString('base64'), `${text}\n\nScreenshot after the input (${shot.srcWidth}x${shot.srcHeight} window).`);

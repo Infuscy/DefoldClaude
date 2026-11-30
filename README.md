@@ -12,7 +12,7 @@ A Claude Code plugin that makes Claude effective at building games with the [Def
 |---|---|
 | guesses Lua APIs from other engines | looks up the **exact API of your installed Defold version** (`api`), plus the official manuals and examples (`docs`) |
 | corrupts `.collection` / `.go` / `.gui` files (strings inside strings, enums, required fields) | reads and edits them as structured data (`read_resource`, `edit_resource`), validated against Defold's own schemas |
-| can't tell whether its change works | builds, runs, reads logs and Lua tracebacks, takes screenshots, inspects the live scene graph, hot-reloads and even plays the game (`build`, `run`, `logs`, `screenshot`, `inspect`, `input`) |
+| can't tell whether its change works | builds, runs, reads logs and Lua tracebacks, takes screenshots, inspects the live scene graph, hot-reloads, pauses the Lua code at breakpoints and even plays the game (`build`, `run`, `logs`, `screenshot`, `inspect`, `debug`, `input`) |
 
 Every Defold file Claude writes is checked automatically (Lua syntax and common Defold mistakes, scene-file
 schema, broken references), and problems are fed straight back to Claude.
@@ -25,7 +25,7 @@ schema, broken references), and problems are fed straight back to Claude.
 - **Slash commands**: `/defold:build`, `/defold:run`, `/defold:check`, `/defold:new-project`,
   `/defold:setup-bridge`, `/defold:playtest`.
 - **Agent**: `defold-playtester` plays the game (taps, keys, screenshots, logs) and reports findings.
-- **MCP server** `defold` with 14 tools:
+- **MCP server** `defold` with 15 tools:
 
   | Tool | What it does |
   |---|---|
@@ -42,6 +42,7 @@ schema, broken references), and problems are fed straight back to Claude.
   | `screenshot` | The game window (Windows) or an editor-rendered preview of any scene; `frames` returns a numbered contact sheet over time with how much changed between frames |
   | `inspect` | Live scene graph with world positions; `elements=true` lists GUI/game elements with screen bounds |
   | `input` | Click/tap by element text or coordinates, drag, keys, text, wheel — returns the logs the action caused |
+  | `debug` | Lua breakpoints (Defold 1.14.1+): pause at a line, a condition or an uncaught error, read the stack, locals, upvalues and `self`, evaluate Lua in the paused frame, step and continue; logpoints; launch with breakpoints set before `init`, or attach to the running game |
   | `new_project` | Official templates (the empty one works offline) |
 
 - **Hooks**: a SessionStart hook that tells Claude it is in a Defold project, and a PostToolUse hook that validates

@@ -150,9 +150,12 @@ export async function inputWheel(session: EngineSession, at: { id?: string; x?: 
 export async function waitForInput(session: EngineSession, inputId: number, timeoutMs = 5000): Promise<InputReceipt> {
   const deadline = Date.now() + timeoutMs;
   let last: InputReceipt = { input_id: inputId, state: 'accepted' };
-  while (Date.now() < deadline) {
+  // With a Lua debugger attached the input may run into a breakpoint, and a paused engine answers nothing: poll with a
+  // short timeout and stop once it is paused.
+  const debugging = !!session.debug && !session.debug.closed;
+  while (Date.now() < deadline && !session.debug?.paused) {
     try {
-      last = await call<InputReceipt>(session, `/input/status?input_id=${inputId}`);
+      last = await call<InputReceipt>(session, `/input/status?input_id=${inputId}`, {}, debugging ? 2000 : 10_000);
     } catch {
       break;
     }

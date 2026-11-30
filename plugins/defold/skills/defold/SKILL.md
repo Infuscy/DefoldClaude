@@ -27,6 +27,7 @@ docs of the Defold version actually installed, and use `docs` for concepts.
 | Compile and get errors with file:line | `build` |
 | Run, stop, hot-reload, physics debug, attach to a game on a device | `run` |
 | Engine output, prints, Lua errors | `logs` |
+| Pause the game's Lua at a line or error, read the stack and variables, evaluate, step (Defold 1.14.1+) | `debug` |
 | See the game / a scene | `screenshot` (`source=game` or `source=preview` with `path`) |
 | Live object positions and components | `inspect` (`elements=true` lists GUI/game elements with screen bounds) |
 | Click, drag, press keys in the running game | `input` (needs the Automation Bridge: `/defold:setup-bridge`) |

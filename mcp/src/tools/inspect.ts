@@ -1,4 +1,4 @@
-import { isRunning, sceneGraph } from '../runtime/engine.js';
+import { isRunning, pausedInDebugger, sceneGraph } from '../runtime/engine.js';
 import { bridgeHealth, findElements } from '../runtime/bridge.js';
 import { NO_BRIDGE } from './input.js';
 import { requireProject } from './common.js';
@@ -30,6 +30,8 @@ export const inspectTool = defineTool({
     const project = requireProject(args.project);
     const session = await currentSession(project);
     if (!isRunning(session)) return errorResult('The game is not running. Start it with run action=start.');
+    const paused = pausedInDebugger(session);
+    if (paused) return errorResult(`${paused} While paused, debug action=evaluate reads game state, e.g. go.get_position().`);
     if (args.elements) {
       if (!(await bridgeHealth(session))) return errorResult(NO_BRIDGE);
       const q = args.filter ?? '';
