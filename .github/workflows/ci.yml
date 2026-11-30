@@ -12,17 +12,21 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Every checkout sets persist-credentials: false. No step pushes, so npm install scripts and tests get no git token.
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: mcp
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: mcp/.nvmrc
           cache: npm
           cache-dependency-path: mcp/package-lock.json
       - run: npm ci
@@ -39,14 +43,17 @@ jobs:
   # The plugin is developed on Windows and handles Windows paths, file locks and project folders with spaces.
   test-windows:
     runs-on: windows-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: mcp
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: mcp/.nvmrc
           cache: npm
           cache-dependency-path: mcp/package-lock.json
       - run: npm ci
@@ -58,11 +65,14 @@ jobs:
   # committed server bundle on Node 20 over stdio, lists its tools and calls `status`.
   node20-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: mcp
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 20
@@ -70,3 +80,22 @@ jobs:
           cache-dependency-path: mcp/package-lock.json
       - run: npm ci
       - run: npx tsx scripts/smoke.ts "$RUNNER_TEMP" status
+
+  # Pull requests only: lists the npm packages a pull request adds or changes (in the job summary) and fails on known
+  # vulnerabilities, dev tools included since they run here and on maintainers' machines, and on licenses not in the
+  # list. Runtime packages end up in the MIT-licensed bundles.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: moderate
+          fail-on-scopes: runtime, development
+          allow-licenses: >-
+            MIT, MIT-0, ISC, 0BSD, BSD-2-Clause, BSD-3-Clause, Apache-2.0, BlueOak-1.0.0, CC0-1.0, Unlicense,
+            MPL-2.0

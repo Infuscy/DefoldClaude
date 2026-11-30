@@ -26,7 +26,9 @@ requests never claim the same version.
 1. For a first-time contributor, read the diff before clicking "Approve and run". CI runs the pull request's own
    version of `ci.yml`, with read-only access and no secrets.
 2. Read changes to `mcp/package.json` and `mcp/package-lock.json` line by line. CI checks that the bundles match the
-   source, but it builds with the pull request's lockfile, so a swapped or added dependency would still pass.
+   source, but it builds with the pull request's lockfile, so a swapped or added dependency would still pass. The
+   `dependency-review` job's summary lists every added or changed package and fails on known vulnerabilities and on
+   licenses outside its list; a malicious package nobody has reported yet still passes.
 3. For changes to build, run or engine code, run the `scripts/e2e-*.ts` scripts locally. Use a throwaway
    environment: `npm ci` and the tests run the contributor's code with your permissions.
 4. Squash-merge once CI passes and all review threads are resolved. If only the bundles are stale and the
