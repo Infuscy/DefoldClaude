@@ -9,6 +9,10 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    ignore:
+      # Type definitions must not get ahead of the oldest Node the plugin runs on, or newer APIs typecheck.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       runtime:
         dependency-type: production
