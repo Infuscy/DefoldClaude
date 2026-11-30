@@ -1,0 +1,22 @@
+# https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Test fixtures, eval fixture projects and generated files: keep exactly what Defold or the generator wrote
+[{mcp/test/fixtures/**,plugins/defold/evals/_fixtures/**,plugins/defold/dist/**,mcp/src/**/*.generated.json}]
+charset = unset
+end_of_line = unset
+indent_style = unset
+indent_size = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
