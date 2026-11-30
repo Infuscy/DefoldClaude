@@ -45,9 +45,9 @@ fs.writeFileSync(
   ].join('\n'),
 );
 
-const env: Record<string, string> = {};
-for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-env.DEFOLD_PROJECT_DIR = project;
+// This process's environment (its defined values) with the temp copy as the server's project.
+const inherited = Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined);
+const env = { ...Object.fromEntries(inherited), DEFOLD_PROJECT_DIR: project };
 const client = new Client({ name: 'defold-e2e-debug', version: '0.0.1' });
 await client.connect(new StdioClientTransport({ command: process.execPath, args: [serverPath], env, stderr: 'inherit' }));
 

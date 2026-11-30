@@ -84,6 +84,12 @@ export function resourcePathOf(sourcePath: string): string {
 
 const ATTACH_TIMEOUT_MS = 10_000;
 
+/**
+ * How the engine words a failed breakpoint condition: an error raised in the evaluated chunk (named "(DAP evaluation)"),
+ * the evaluation time limit (with the location it stopped at, or without), or a failure without a message.
+ */
+const CONDITION_ERROR = /^(?:\(DAP evaluation\):\d+: .*|(?:\S+:\d+: )?Debugger evaluation timed out|Breakpoint condition failed)$/;
+
 export class DebugSession implements EngineDebugger {
   status: 'running' | 'paused' | 'closed' = 'running';
   stop?: StopInfo;
@@ -349,10 +355,13 @@ export class DebugSession implements EngineDebugger {
         break;
       }
       case 'output': {
-        const text = String(body.output ?? '').replace(/\r?\n$/, '');
-        // Logpoint messages, and errors of breakpoint conditions (evaluated in a chunk named "(DAP evaluation)").
-        for (const line of text.split(/\r?\n/)) {
-          this.logs.appendLines([/^\(DAP evaluation\)|timed out/.test(line) ? `WARNING:DEBUGGER: breakpoint condition failed: ${line}` : `INFO:DEBUGGER: ${line}`]);
+        // The engine sends output for logpoint messages and for breakpoint conditions that failed. With only one of
+        // the two kinds set, that says which it is; with both, only the engine's wording of a failed condition does.
+        const logpoints = this.breakpoints.some((b) => b.log !== undefined);
+        const conditions = this.breakpoints.some((b) => b.condition);
+        for (const line of String(body.output ?? '').replace(/\r?\n$/, '').split(/\r?\n/)) {
+          const failed = conditions && (!logpoints || CONDITION_ERROR.test(line));
+          this.logs.appendLines([failed ? `WARNING:DEBUGGER: breakpoint condition failed: ${line}` : `INFO:DEBUGGER: ${line}`]);
         }
         break;
       }

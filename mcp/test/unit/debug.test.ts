@@ -210,23 +210,40 @@ describe('debug tool', () => {
 
     // Replacing the list only sends the files that changed, and clears files that have no breakpoints left.
     const before = dap.requests.length;
-    const bps = await debug({ action: 'breakpoints', breakpoints: [{ path: '/main/main.script', line: 11, log: 'count={self.count}' }], break_on_error: false });
+    const bps = await debug({
+      action: 'breakpoints',
+      breakpoints: [
+        { path: '/main/main.script', line: 11, log: 'count={self.count}' },
+        { path: '/main/main.script', line: 4, condition: 'self.count > 1' },
+      ],
+      break_on_error: false,
+    });
     const sent = dap.requests.slice(before);
     expect(sent.map((r) => [r.command, r.arguments])).toEqual([
-      ['setBreakpoints', { source: { path: '/main/main.script' }, breakpoints: [{ line: 11, logMessage: 'count={self.count}' }] }],
+      ['setBreakpoints', { source: { path: '/main/main.script' }, breakpoints: [{ line: 11, logMessage: 'count={self.count}' }, { line: 4, condition: 'self.count > 1' }] }],
       ['setBreakpoints', { source: { path: '/main/util.lua' }, breakpoints: [] }],
       ['setExceptionBreakpoints', { filters: [] }],
     ]);
-    expect(bps.text).toContain('Breakpoints (1; uncaught Lua errors do not pause):\n  /main/main.script:11 log "count={self.count}": pending');
+    expect(bps.text).toContain('Breakpoints (2; uncaught Lua errors do not pause):\n  /main/main.script:11 log "count={self.count}": pending');
     expect(bps.text).toContain('Lua is paused at /main/main.script:11 (breakpoint).');
 
-    // Logpoint output and failed conditions go to the game log.
+    // Logpoint output and failed conditions go to the game log; with both kinds set, the engine's wording tells them apart.
     dap.event('output', { category: 'console', output: 'count=3\n' });
+    dap.event('output', { category: 'console', output: 'request timed out\n' });
     dap.event('output', { category: 'console', output: '(DAP evaluation):1: attempt to compare nil with number\n' });
+    dap.event('output', { category: 'console', output: 'main/util.lua:4: Debugger evaluation timed out' });
     await sleep(100);
     const logs = text(await logsTool.handler(logsInput.parse({ project: tmp, grep: 'DEBUGGER' }), ctx));
-    expect(logs).toContain('INFO:DEBUGGER: count=3');
+    expect(logs).toContain('INFO:DEBUGGER: count=3\nINFO:DEBUGGER: request timed out\n');
     expect(logs).toContain('WARNING:DEBUGGER: breakpoint condition failed: (DAP evaluation):1: attempt to compare nil with number');
+    expect(logs).toContain('WARNING:DEBUGGER: breakpoint condition failed: main/util.lua:4: Debugger evaluation timed out');
+    // With conditions only, all output is about them.
+    await debug({ action: 'breakpoints', breakpoints: [{ path: '/main/main.script', line: 4, condition: 'helper()' }] });
+    dap.event('output', { category: 'console', output: 'main/helper.lua:2: attempt to call a nil value\n' });
+    await sleep(100);
+    expect(text(await logsTool.handler(logsInput.parse({ project: tmp, grep: 'helper' }), ctx))).toContain(
+      'WARNING:DEBUGGER: breakpoint condition failed: main/helper.lua:2: attempt to call a nil value',
+    );
 
     resumes.continue = {
       reason: 'exception',
