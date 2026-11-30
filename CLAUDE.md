@@ -22,7 +22,9 @@ holding one plugin (`defold`) in `plugins/defold/`. Only that folder is copied t
   `scripts/e2e-edit.ts "<project>"` — edit_resource → validate → bob build; `scripts/e2e-orphan.ts`;
   `scripts/e2e-attach.ts "<project>"` — run action=attach on a dmengine started outside the server;
   `scripts/e2e-launch.ts "<project>"` — start in another collection with config overrides, screenshot bursts;
-  `scripts/e2e-errors.ts [project]` — init errors stay reported next to a per-frame error, also after the log buffer wraps.
+  `scripts/e2e-errors.ts [project]` — init errors stay reported next to a per-frame error, also after the log buffer wraps;
+  `scripts/e2e-debug.ts "<project>"` — debug tool on Defold 1.14.1+: breakpoints from init, stack, evaluate, steps,
+  logpoint, pause on an uncaught error, detach, and attach to a game started with run.
 - `npm run fetch:corpus` then `npm run test:corpus` — byte-identical round-trip and zero-false-positive gates
   on Defold's save_data_project, defold/examples, builtins and the local example project.
 - `npx tsx scripts/check-skills.ts` — every API/tool named in skills must exist (needs local Defold).

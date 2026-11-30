@@ -1,5 +1,5 @@
 import { connectEditor, editorPreview } from '../runtime/editor.js';
-import { isLocalEngine, isRunning, type EngineSession } from '../runtime/engine.js';
+import { isLocalEngine, isRunning, pausedInDebugger, type EngineSession } from '../runtime/engine.js';
 import { pidForListeningPort } from '../runtime/processes.js';
 import { captureWindow, captureWindowFrames } from '../runtime/screenshot.js';
 import { bridgeHealth, bridgeScreenshot, REMOTE_CAPTURE } from '../runtime/bridge.js';
@@ -35,6 +35,8 @@ export const screenshotTool = defineTool({
     if (!isRunning(session)) return errorResult('The game is not running. Start it with run action=start, or use source=preview.');
     // Both ways of capturing need the game on this machine: its window, or the file the bridge saves.
     if (!isLocalEngine(session)) return errorResult(REMOTE_CAPTURE);
+    const paused = pausedInDebugger(session);
+    if (paused) return errorResult(`${paused} Its window shows the last frame drawn before the pause.`);
     if (args.frames > 1) return burst(session, args.frames, args.interval_ms, args.max_size);
     if (await bridgeHealth(session)) {
       // In-engine capture through the Automation Bridge: exact frame, works on every platform and when occluded.

@@ -15,6 +15,7 @@ import { validateTool } from './tools/validate.js';
 import { findReferencesTool } from './tools/findReferences.js';
 import { newProjectTool } from './tools/newProject.js';
 import { inputTool } from './tools/input.js';
+import { debugTool } from './tools/debug.js';
 import { logInfo } from './util/log.js';
 import { shutdownRuntime } from './runtime/lifecycle.js';
 import { cleanupOrphanEngines } from './runtime/processes.js';
@@ -36,6 +37,7 @@ export const ALL_TOOLS: ToolDef[] = [
   findReferencesTool,
   newProjectTool,
   inputTool,
+  debugTool,
 ] as unknown as ToolDef[];
 
 export function createServer(): McpServer {
@@ -43,7 +45,7 @@ export function createServer(): McpServer {
     { name: 'defold', version: SERVER_VERSION },
     {
       instructions:
-        'Tools for Defold game engine projects: build/run/inspect the game, read logs and screenshots, look up the ' +
+        'Tools for Defold game engine projects: build/run/inspect the game, read logs and screenshots, debug its Lua with breakpoints, look up the ' +
         'installed version\'s Lua API and manuals, and read/edit/validate Defold resource files safely and find what references them. ' +
         'Call status first if unsure about the setup.',
     },

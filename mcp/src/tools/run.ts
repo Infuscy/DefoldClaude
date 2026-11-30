@@ -12,6 +12,8 @@ import {
   getSession,
   hashBuildOutputs,
   isRunning,
+  killSession,
+  pausedInDebugger,
   reloadResources,
   sleep,
   startHeadless,
@@ -19,6 +21,7 @@ import {
   syncEditorConsole,
   type EngineSession,
 } from '../runtime/engine.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import gameProjectJson from '../ddf/gameproject.generated.json' with { type: 'json' };
 import { isCompiledSetting, type SettingsSchema } from '../ddf/gameproject.js';
 import { cacheRoot } from '../env/platform.js';
@@ -73,6 +76,8 @@ export const runTool = defineTool({
           if (!args.command) return errorResult('action=command needs "command" (toggle_physics_debug, toggle_profile or resize).');
           const s = await currentSession(project);
           if (!isRunning(s) || !s.serviceUrl) return errorResult('No running game with a reachable engine service. Start it with run action=start.');
+          const paused = pausedInDebugger(s);
+          if (paused) return errorResult(paused);
           const reply = await engineCommand(s, args.command, args.width, args.height);
           return textResult(`${args.command}: ${reply || 'OK'}`);
         }
@@ -95,7 +100,7 @@ export async function currentSession(project: DefoldProject): Promise<EngineSess
   return s;
 }
 
-interface LaunchOptions {
+export interface LaunchOptions {
   /** key=value pairs for dmengine --config. */
   config: string[];
   notes: string[];
@@ -165,6 +170,28 @@ async function start(
     return report(session, waitSeconds, 'Started through the Defold editor', r.issues.length ? summarizeIssues(r.issues) : '', fromCursor);
   }
 
+  const launched = await launchHeadless(project, launch, signal, progress);
+  if ('content' in launched) return launched;
+  return report(launched.session, waitSeconds, `Started headless (${launched.session.exe})`, launchNotes(launch), launched.from);
+}
+
+/** "Overrides: …" plus notes about them, or '' without overrides. */
+export function launchNotes(launch: LaunchOptions | undefined): string {
+  return launch?.config.length ? [`Overrides: ${launch.config.join(', ')}`, ...launch.notes].join('\n') : '';
+}
+
+/**
+ * Build with bob and launch the headless engine, stopping the project's running game first. Returns the session and
+ * the log cursor from before the launch, or a tool result when nothing was started (missing boot collection, failed
+ * build) or the engine did not report its service.
+ */
+export async function launchHeadless(
+  project: DefoldProject,
+  launch: LaunchOptions | undefined,
+  signal: AbortSignal,
+  progress: (m: string, p?: number, t?: number) => Promise<void>,
+  options: { debug?: boolean } = {},
+): Promise<{ session: EngineSession; from: number } | CallToolResult> {
   const install = requireInstall();
   const main = launch?.config.find((kv) => kv.startsWith('bootstrap.main_collection='))?.slice('bootstrap.main_collection='.length);
   if (main && !(await locateResource(project, main.replace(/c$/, '')))) {
@@ -178,14 +205,15 @@ async function start(
     return textResult(`Build FAILED — the game was not started.\n${summarizeIssues(build.issues)}`);
   }
   await progress('Launching dmengine');
-  const fromCursor = getSession(project.root)?.logs.cursor ?? 0;
-  const session = await startHeadless(install, project, launch?.config);
+  const from = getSession(project.root)?.logs.cursor ?? 0;
+  const session = await startHeadless(install, project, launch?.config, options);
   session.manifest = await hashBuildOutputs(project.root);
   if (!session.serviceUrl && !session.exited) {
-    return textResult('The engine started but did not report its service port within 20 s. Check logs.');
+    // Started for debugging, it would wait for a debugger forever.
+    if (options.debug) await killSession(session);
+    return textResult(`The engine started but did not report its service port within 20 s${options.debug ? ', so it was stopped' : ''}. Check logs.`);
   }
-  const overrides = launch?.config.length ? [`Overrides: ${launch.config.join(', ')}`, ...launch.notes].join('\n') : '';
-  return report(session, waitSeconds, `Started headless (${session.exe})`, overrides, fromCursor);
+  return { session, from };
 }
 
 async function reload(project: DefoldProject, waitSeconds: number, signal: AbortSignal) {
@@ -194,6 +222,8 @@ async function reload(project: DefoldProject, waitSeconds: number, signal: Abort
   if (s.backend === 'attached') {
     return errorResult('Hot reload needs a game started by run action=start or by the Defold editor; an attached engine runs its own build. Rebuild and redeploy it, or start the game here.');
   }
+  const paused = pausedInDebugger(s);
+  if (paused) return errorResult(paused);
   const fromCursor = s.logs.cursor;
   if (s.backend === 'editor' && s.editor) {
     const r = await editorBuildCommand(project, s.editor, 'hot-reload', { signal });
