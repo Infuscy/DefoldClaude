@@ -141,6 +141,8 @@ disk; the editor reloads changed files automatically.
 
 Bug reports, validator false positives, missing Defold knowledge and code changes are all welcome.
 
+**Ask a question or share an idea** in [Discussions](https://github.com/Infuscy/DefoldClaude/discussions).
+
 **Report a problem** with the bug-report or feature-request issue form. The bug form asks for the plugin and Defold
 versions, the backend and the output of the `status` tool. Report security problems
 [privately](https://github.com/Infuscy/DefoldClaude/security/advisories/new), not in a public issue.
