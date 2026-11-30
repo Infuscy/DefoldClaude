@@ -1,7 +1,8 @@
 # Contributing
 
 Bug reports, false positives from the validator, and missing Defold knowledge are all useful; please use the issue
-forms. For code changes, [CLAUDE.md](CLAUDE.md) is the developer guide: layout, commands, generators and rules.
+forms. Questions and ideas are welcome in [Discussions](https://github.com/Infuscy/DefoldClaude/discussions). For code
+changes, [CLAUDE.md](CLAUDE.md) is the developer guide: layout, commands, generators and rules.
 
 ## Before you open a pull request
 
