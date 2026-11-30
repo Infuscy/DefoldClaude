@@ -1,0 +1,55 @@
+name: Bug report
+description: A tool, hook or skill does the wrong thing, fails, or reports a false error
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked Claude to do, what the plugin did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Tool or hook output
+      description: The failing tool result, hook message or error text. Remove anything private first.
+      render: text
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of the `status` tool
+      description: Ask Claude to "run the defold status tool" and paste the result. It shows the Defold version, backend and project it found.
+      render: text
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: Shown by `/plugin` or in `status`.
+      placeholder: 0.2.8
+    validations:
+      required: true
+  - type: input
+    id: defold-version
+    attributes:
+      label: Defold version
+      placeholder: 1.14.0
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend
+      options:
+        - Defold editor
+        - Headless bob (editor installed)
+        - Headless bob (downloaded, no editor)
+        - Not sure
+  - type: input
+    id: os
+    attributes:
+      label: OS and Claude Code version
+      placeholder: Windows 11, Claude Code 2.1.332
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps or a small project to reproduce
+      description: The smallest file or project that shows the problem helps most.
