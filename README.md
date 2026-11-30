@@ -137,10 +137,40 @@ disk; the editor reloads changed files automatically.
   `screenshot source=preview path=/main/main.collection` with the editor open.
 - **Hook too strict for a legacy project**: set `hook_mode` to `warn`.
 
+## Contributing
+
+Bug reports, validator false positives, missing Defold knowledge and code changes are all welcome.
+
+**Report a problem** with the bug-report or feature-request issue form. The bug form asks for the plugin and Defold
+versions, the backend and the output of the `status` tool. Report security problems
+[privately](https://github.com/Infuscy/DefoldClaude/security/advisories/new), not in a public issue.
+
+**Change the code:**
+
+1. Fork the repository and clone your fork. The development tools need Node.js 22 or newer.
+2. Run `npm ci` in `mcp/`. [CLAUDE.md](CLAUDE.md) is the developer guide (layout, commands, generators, rules), and
+   Claude Code reads it automatically when you work on this repository with Claude.
+3. Make the change, run `npm run check`, and commit the source together with the rebuilt
+   `plugins/defold/dist/*.mjs` bundles.
+4. Leave the version number as it is. It changes only in a release pull request.
+5. Open a pull request from your fork and go through the checklist in its description.
+
+**What happens next:**
+
+- On your first contribution, CI starts once the maintainer approves the run.
+- Three checks must pass: `test` (typecheck, unit tests, bundle and manifest checks on Linux), `test-windows`, and
+  `node20-smoke` (starts the server on Node 20, the oldest version users can run).
+- The maintainer reviews the pull request and squash-merges it once CI passes and all review threads are resolved.
+  If only the bundles are out of date, the maintainer may rebuild them on your branch, so keep "Allow edits by
+  maintainers" ticked.
+- New installs get merged changes right away. Existing installs get them with the next release.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details, including how reviews and releases work.
+
 ## Development
 
 See [CLAUDE.md](CLAUDE.md) for the code layout, build/test commands and generators. In short, in `mcp/`:
-`npm install`, `npm run check` (typecheck + unit tests + bundles), `npm run fetch:corpus && npm run test:corpus`
+`npm ci`, `npm run check` (typecheck + unit tests + bundles), `npm run fetch:corpus && npm run test:corpus`
 (byte-exact round-trip and zero-false-positive gates over Defold's own corpus), and the `scripts/e2e-*.ts`
 end-to-end scripts.
 

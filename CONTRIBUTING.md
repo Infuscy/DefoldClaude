@@ -21,6 +21,17 @@ updated. Tests must not modify a real Defold project; copy it to a temp folder f
 Leave the version number alone. Maintainers change it in a separate release pull request, so two open pull
 requests never claim the same version.
 
+## Reviewing pull requests (maintainers)
+
+1. For a first-time contributor, read the diff before clicking "Approve and run". CI runs the pull request's own
+   version of `ci.yml`, with read-only access and no secrets.
+2. Read changes to `mcp/package.json` and `mcp/package-lock.json` line by line. CI checks that the bundles match the
+   source, but it builds with the pull request's lockfile, so a swapped or added dependency would still pass.
+3. For changes to build, run or engine code, run the `scripts/e2e-*.ts` scripts locally. Use a throwaway
+   environment: `npm ci` and the tests run the contributor's code with your permissions.
+4. Squash-merge once CI passes and all review threads are resolved. If only the bundles are stale and the
+   contributor allowed edits by maintainers, rebuild them and push to their branch.
+
 ## Releasing (maintainers)
 
 Installed plugins only update when the version in `plugins/defold/.claude-plugin/plugin.json` changes.
