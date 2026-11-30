@@ -1,6 +1,6 @@
-# Defold 1.14.0 Lua API — core cheatsheet
+# Defold 1.14.1 Lua API — core cheatsheet
 
-Generated from the Defold 1.14.0 API documentation (sha1 d295ed4edff2e49072719835713e625f409849f1). One line per entry: signature — summary.
+Generated from the Defold 1.14.1 API documentation (sha1 ee283d4dad9fa451dd6399d83602e1dc25133681). One line per entry: signature — summary.
 For parameters, return values and examples call the `api` tool with `name=<entry>`; for anything not listed here use `api` with `query=`.
 Optional parameters are in [brackets]. Messages are sent with `msg.post(url, "<name>", {fields})` and received in `on_message` (compare `message_id == hash("<name>")`).
 
@@ -421,14 +421,15 @@ Constants: `gui.ADJUST_FIT`, `gui.ADJUST_STRETCH`, `gui.ADJUST_ZOOM`, `gui.ANCHO
 - `sound.is_phone_call_active()` — check if a phone call is active
 - `sound.pause(url, pause)` — pause a playing a sound(s)
 - `sound.play(url, [play_properties], [complete_function])` — plays a sound
-- `sound.set_gain(url, [gain])` — set sound gain
+- `sound.set_gain(url, [gain], [properties])` — set sound gain
 - `sound.set_group_gain(group, gain)` — set mixer group gain
-- `sound.set_pan(url, [pan])` — set sound pan
+- `sound.set_pan(url, [pan], [properties])` — set sound pan
 - `sound.stop(url, [stop_properties])` — stop a playing a sound(s)
 
 Messages:
 - `play_sound` {delay, gain, play_id, start_time, start_frame} — plays a sound
-- `set_gain` {gain} — set sound gain
+- `set_gain` {gain, play_id} — set sound gain
+- `set_pan` {pan, play_id} — set sound pan
 - `sound_done` {play_id} — reports when a sound has finished playing
 - `sound_stopped` {play_id} — reports when a sound has been manually stopped
 - `stop_sound` — stop a playing a sound(s)
@@ -513,7 +514,7 @@ Constants: `timer.INVALID_TIMER_HANDLE`
 - `sys.load_buffer_async(path, status_callback)` — loads a buffer from a resource or disk path asynchronously
 - `sys.load_resource(filename)` — loads resource from game data
 - `sys.open_url(url, [attributes])` — open url in default application
-- `sys.reboot([arg1], [arg2], [arg3], [arg4], [arg5], [arg6])` — reboot engine with arguments
+- `sys.reboot([arg1], [arg2], [arg3], [arg4], [arg5], [arg6], [arg7], [arg8])` — reboot engine with arguments
 - `sys.save(filename, table)` — saves a lua table to a file stored on disk
 - `sys.serialize(table)` — serializes a lua table to a buffer and returns it
 - `sys.set_connectivity_host(host)` — set host to check for network connectivity against
@@ -525,12 +526,10 @@ Constants: `timer.INVALID_TIMER_HANDLE`
 
 Messages:
 - `exit` {code} — exits application
-- `reboot` {arg1, arg2, arg3, arg4, arg5, arg6} — reboot engine with arguments
+- `reboot` {arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8} — reboot engine with arguments
 - `resume_rendering` — resume rendering
 - `set_update_frequency` {frequency} — set update frequency
 - `set_vsync` {swap_interval} — set vsync swap interval
-- `start_record` {file_name, frame_period, fps} — starts video recording
-- `stop_record` — stop current video recording
 - `toggle_physics_debug` — shows/hides the on-screen physics visual debugging
 - `toggle_profile` — shows/hides the on-screen profiler
 
@@ -541,6 +540,7 @@ Constants: `sys.NETWORK_CONNECTED`, `sys.NETWORK_CONNECTED_CELLULAR`, `sys.NETWO
 - `window.get_dim_mode()` — get the mode for screen dimming
 - `window.get_display_scale()` — get the display scale
 - `window.get_mouse_lock()` — get the cursor lock state
+- `window.get_reserved_areas()` — get reserved areas
 - `window.get_safe_area()` — get the safe area
 - `window.get_size()` — get the window size
 - `window.set_dim_mode(mode)` — set the mode for screen dimming

@@ -12,8 +12,8 @@ import { locateDefold } from '../../src/env/locate.js';
 import { scanLuaText, unknownApiIssues } from '../../src/lua/apicheck.js';
 import type { GlobalScan } from '../../src/lua/globals.js';
 import { parseIni } from '../../src/util/ini.js';
-import { fieldSchema, messageForResource } from '../../src/ddf/schema.js';
-import { parseTextFormat, type MessageValue } from '../../src/ddf/textformat.js';
+import { fieldRank, fieldSchema, messageForResource } from '../../src/ddf/schema.js';
+import { parseTextFormat, type FieldNode, type MessageValue } from '../../src/ddf/textformat.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = path.resolve(here, '../corpus');
@@ -44,6 +44,30 @@ function canonical(v: unknown): string {
 }
 
 const resourceOf = (f: string) => '/' + path.relative(corpus, f).split(path.sep).join('/');
+
+/**
+ * The body of `msg` (from `from` to `to`) with its fields, and those of nested messages, in field-number order,
+ * each field keeping its own text. The editor writes field-number order; Defold's save_data_project places some
+ * newer fields elsewhere by hand. Bodies whose fields share lines are returned as they are.
+ */
+function inFieldNumberOrder(text: string, msg: MessageValue, type: string | undefined, from: number, to: number): string {
+  const lineStart = (i: number) => text.lastIndexOf('\n', i - 1) + 1;
+  const lineEnd = (i: number) => (text.indexOf('\n', i) + 1 || text.length);
+  const fields = msg.fields;
+  if (!type || !fields.length) return text.slice(from, to);
+  const spans = fields.map((f) => [lineStart(f.start), lineEnd(f.end - 1)] as const);
+  const separateLines = spans[0]![0] >= from && spans[spans.length - 1]![1] <= to && spans.every(([, end], i) => i + 1 === spans.length || end === spans[i + 1]![0]);
+  if (!separateLines) return text.slice(from, to);
+  const rank = fieldRank(type);
+  const chunk = (f: FieldNode, [start, end]: readonly [number, number]): string => {
+    const fs = fieldSchema(type, f.name);
+    if (f.value.kind !== 'message' || fs?.kind !== 'message') return text.slice(start, end);
+    const v = f.value;
+    return text.slice(start, v.start + 1) + inFieldNumberOrder(text, v, fs.type, v.start + 1, v.end - 1) + text.slice(v.end - 1, end);
+  };
+  const ordered = fields.map((f, i) => ({ f, i })).sort((a, b) => (rank.get(a.f.name) ?? Infinity) - (rank.get(b.f.name) ?? Infinity) || a.i - b.i);
+  return text.slice(from, spans[0]![0]) + ordered.map(({ f, i }) => chunk(f, spans[i]!)).join('') + text.slice(spans[spans.length - 1]![1], to);
+}
 
 describe.skipIf(!available)('corpus', () => {
   it('has enough files to be meaningful', () => {
@@ -170,14 +194,15 @@ describe.skipIf(!available)('corpus', () => {
     expect(diffs).toEqual([]);
   });
 
-  it('reprints editor-saved files byte-for-byte from JSON (save_data_project)', () => {
+  it('reprints editor-saved files byte-for-byte from JSON (save_data_project, in field-number order)', () => {
     const diffs: string[] = [];
     // .data files: the editor's own Data serializer adds a blank line after `tags`, which we do not reproduce.
     for (const file of ddfFiles.filter((f) => f.includes(`${path.sep}save_data_project${path.sep}checked`) && !f.endsWith('.data'))) {
       const type = messageForResource(file)!;
       const text = fs.readFileSync(file, 'utf8');
-      const printed = printDocument(messageToJson(parseTextFormat(text).root, type), type, { docLevel: 0 });
-      if (printed !== text) diffs.push(path.basename(file));
+      const { root } = parseTextFormat(text);
+      const printed = printDocument(messageToJson(root, type), type, { docLevel: 0 });
+      if (printed !== inFieldNumberOrder(text, root, type, 0, text.length)) diffs.push(path.basename(file));
     }
     expect(diffs).toEqual([]);
   });

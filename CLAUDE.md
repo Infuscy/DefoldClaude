@@ -14,8 +14,9 @@ holding one plugin (`defold`) in `plugins/defold/`. Only that folder is copied t
     `test/integration` (needs a local Defold install; uses temp copies only).
 
 ## Commands (run in `mcp/`)
-- `npm run check` — typecheck + unit tests + rebuild bundles. Always run before committing; commit the
-  regenerated `plugins/defold/dist/*.mjs` together with the source change (CI fails on stale bundles).
+- `npm run check` — typecheck + rebuild bundles + unit tests (the hook tests run the built bundle). Always run
+  before committing; commit the regenerated `plugins/defold/dist/*.mjs` together with the source change (CI fails on
+  stale bundles).
 - `npx tsx scripts/smoke.ts <projectDir> <tool> '<json args>'` — call a tool through the real stdio bundle.
 - `npx tsx scripts/e2e-run.ts "<project>" bob|editor [--in-place]` — build/run/logs/screenshot/reload loop;
   `scripts/e2e-edit.ts "<project>"` — edit_resource → validate → bob build; `scripts/e2e-orphan.ts`;
@@ -36,7 +37,6 @@ holding one plugin (`defold`) in `plugins/defold/`. Only that folder is copied t
   extension→message map lives in the script).
 - `scripts/gen-gameproject.ts` → `src/ddf/gameproject.generated.json` (bob meta.properties) and
   `src/ddf/builtins.generated.json` (from the local editor jar).
-- `scripts/gen-fieldorder.ts` → `src/ddf/fieldorder.generated.json` (editor field order learned from corpus).
 - `scripts/gen-api-core.ts` → `plugins/defold/skills/defold/references/api-core.md`.
 - `scripts/gen-messages.ts` → `src/lua/messages.generated.json` (built-in message names from the API docs, for
   the misspelled-message check).
@@ -53,4 +53,6 @@ holding one plugin (`defold`) in `plugins/defold/`. Only that folder is copied t
 - Tool names and input schemas live in `mcp/src/tools/schemas.ts`; skills and evals depend on them.
 - Keep tool output compact (results are capped at ~24k chars); page long content.
 - Headless builds go to `build/agent`, never the editor's `build/default`.
+- Resource files are printed in field-number order, as the editor's protobuf printer writes them. Don't learn field
+  order from `save_data_project`: Defold places newer fields there by hand (its save test compares data, not text).
 - Skill text is our own wording; do not paste Defold manuals (they are fetched at runtime by the `docs` tool).

@@ -297,6 +297,9 @@ layers {
 }
 material: "/builtins/materials/tile_map.material"
 ```
+Tile source animations count tiles from 1. Defold 1.14.1 adds `frames`, one line per frame in playback order,
+repeats allowed (`frames: 1 frames: 3 frames: 3 frames: 2`). The 1.14.1 editor saves animations that way instead of
+the `start_tile`/`end_tile` range, which older versions need. From 1.14.1 a range must not run backwards.
 
 ### `.font`
 ```
@@ -307,11 +310,23 @@ output_format: TYPE_DISTANCE_FIELD
 outline_width: 2.0
 outline_alpha: 1.0
 ```
+- Defold 1.14.1 adds `vector_font_mode` (`VECTOR_FONT_MODE_BITMAP`, the default; `VECTOR_FONT_MODE_SDF`;
+  `VECTOR_FONT_MODE_VECTOR`) and `runtime: true` (Dynamic glyph generation). Its editor saves an SDF font as
+  `vector_font_mode: VECTOR_FONT_MODE_SDF` without `output_format`; the form above still builds.
+- New fonts from the 1.14.1 editor template (also `edit_resource create=true`) are Vector and Dynamic, with
+  `material: "/builtins/fonts/font-vector.material"` and no `size`. A label using one needs
+  `material: "/builtins/fonts/label-vector.material"`. The text size is then `font_size` on the label or GUI text
+  node (default 16). Bitmap and SDF fonts take their size from `size`; scale the label or node to resize them.
+- The font manual (`docs name=font`) asks for an App Manifest with *Use full text layout system* for Dynamic
+  glyph generation. The desktop debug engine renders such fonts without one.
 
 ### `.particlefx`, `.material`, `.render`, `.model`
 These are long. Create them with `edit_resource create=true`, which starts from the editor's template, or copy an
 existing file. `read_resource describe=true` lists their fields. The builtins provide ready-made materials:
 `/builtins/materials/{sprite,tile_map,particlefx,gui,model}.material`, and fonts in `/builtins/fonts/`.
+Models with skin data (animated meshes) use `model_skinned.material`. From Defold 1.14.1 a skinned material on a
+mesh without skin data fails the build. 1.14.1 also adds glTF PBR materials
+`/builtins/materials/gltf{,_skinned,_instanced,_skinned_instanced}.material`.
 
 ## GUI
 

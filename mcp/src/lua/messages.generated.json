@@ -46,8 +46,6 @@
     "set_vsync",
     "sound_done",
     "sound_stopped",
-    "start_record",
-    "stop_record",
     "stop_sound",
     "text_object_clicked",
     "text_object_hovered",

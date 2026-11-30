@@ -18,11 +18,9 @@ export interface ApiNames {
 
 /**
  * Members the engine has that the API reference leaves out (compared with what the 1.14.1 engine holds in script,
- * GUI script and render script contexts): Lua 5.1 and LuaJIT extras, a few legacy constants, and the hook the
- * editor's debugger (/builtins/scripts/debugger.lua) installs through.
+ * GUI script and render script contexts): Lua 5.1 and LuaJIT extras, and a few legacy and internal names.
  */
 const UNDOCUMENTED = [
-  'sys.set_debugger_lightweight_hook',
   'coroutine.isyieldable',
   'debug.upvalueid',
   'debug.upvaluejoin',
@@ -32,12 +30,37 @@ const UNDOCUMENTED = [
   'math.mod',
   'package.config',
   'package.searchpath',
+  'table.foreach',
+  'table.foreachi',
+  'table.getn',
+  'table.move',
   'gui.EASING_NONE',
   'gui.EASING_IN',
   'gui.EASING_OUT',
   'gui.EASING_INOUT',
   'liveupdate.LIVEUPDATE_NOT_INITIALIZED',
+  'profiler.get_lua_ref_count',
+  'socket.__unload',
+  'sprite.set_scale',
+  'sys.set_render_enabled',
+  'window.WINDOW_EVENT_ICONFIED',
 ];
+
+/** Undocumented members of older engines, with the first version that no longer has them. */
+const UNDOCUMENTED_UNTIL: Array<[name: string, removedIn: string]> = [
+  // The hook the editor's MobDebug debugger (/builtins/scripts/debugger.lua) installed through; Defold 1.14.1
+  // replaced that debugger with a native one.
+  ['sys.set_debugger_lightweight_hook', '1.14.1'],
+];
+
+/** Whether release `version` (such as 1.14.0) comes before `release`; a version that does not parse counts as older. */
+function versionBefore(version: string, release: string): boolean {
+  const a = /^(\d+)\.(\d+)\.(\d+)/.exec(version)?.slice(1).map(Number);
+  if (!a) return true;
+  const b = release.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+  return false;
+}
 
 /** Element types that are values in a table at runtime; structs, typedefs, messages and properties only describe data. */
 const TABLE_MEMBERS = new Set(['FUNCTION', 'CONSTANT', 'VARIABLE', 'ENUM']);
@@ -67,7 +90,8 @@ export function apiNames(elements: ApiElement[], extensionElements: ApiElement[]
     add(root, member);
     if (TABLE_MEMBERS.has(e.type)) names.roots.add(root);
   }
-  for (const name of UNDOCUMENTED) {
+  const removedLater = UNDOCUMENTED_UNTIL.filter(([, removedIn]) => !version || versionBefore(version, removedIn)).map(([name]) => name);
+  for (const name of [...UNDOCUMENTED, ...removedLater]) {
     const [root, member] = name.split('.') as [string, string];
     add(root, member);
   }

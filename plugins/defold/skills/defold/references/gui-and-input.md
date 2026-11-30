@@ -76,7 +76,7 @@ gamepad_trigger { input: GAMEPAD_RPAD_DOWN action: "jump" }
 ```
 
 Several triggers can map to the same action. Mouse button 1 also fires for the first finger on touch screens, so
-one `touch` action covers desktop and mobile.
+one `touch` action covers desktop and mobile (from Defold 1.14.1, `action.source` tells a mouse from a finger).
 
 ## on_input
 
@@ -95,7 +95,7 @@ function on_input(self, action_id, action)
         local world = camera.screen_to_world(vmath.vector3(action.screen_x, action.screen_y, 0))
         go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, world, go.EASING_OUTQUAD, 0.4)
     elseif action_id == nil then
-        -- mouse movement: action.x/y, action.dx/dy
+        -- pointer movement: action.x/y, action.dx/dy (1.14.1+: accelerometer samples also come here, without x/y)
     end
 end
 
@@ -108,7 +108,9 @@ end
 - `action` fields: `pressed`, `released`, `repeated` (key repeat), `value` (0..1, axes and triggers), `x`, `y`
   (game coordinates in the display size), `dx`, `dy`, `screen_x`, `screen_y`, `screen_dx`, `screen_dy`
   (window pixels), `touch` (array for `TOUCH_MULTI`: `id`, `pressed`, `released`, `x`, `y`, …), `text` (for
-  `TEXT`), `gamepad` (index).
+  `TEXT`), `gamepad` (index), `acc_x`/`acc_y`/`acc_z` (with `use_accelerometer = 1`), and from Defold 1.14.1
+  `source`: `hash("keyboard")`, `hash("mouse")`, `hash("touch")`, `hash("gamepad")`, `hash("text")` or
+  `hash("accelerometer")`.
 - Input is delivered while the key is held. Use `pressed` for one-shot actions and `released` to stop.
 - The focus stack: the last script that acquired focus receives input first, and returning `true` consumes it.
   Proxy-loaded collections only get input if the game object holding the proxy has input focus.

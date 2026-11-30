@@ -71,12 +71,12 @@ Use `api name=<message>` for exact fields and examples.
 | collection proxy | `load`, `async_load`, `init`, `enable`, `disable`, `final`, `unload` | send to `"#proxy"` |
 | collection proxy | `set_time_step` | `factor`, `mode` (0 continuous, 1 discrete) for slow motion/pause |
 | from collection proxy | `proxy_loaded`, `proxy_unloaded`, `proxy_loading` (`progress`), `proxy_ready`, `proxy_error` (`code`) | sent back to the script that asked |
-| sound component | `play_sound`, `stop_sound`, `set_gain` | prefer `sound.play`/`sound.stop` |
+| sound component | `play_sound`, `stop_sound`, `set_gain`, `set_pan` | prefer `sound.play`/`sound.stop`; from Defold 1.14.1 `play_id` (or `sound.set_gain(url, gain, { play_id = id })`) changes one playing voice |
 | from sound | `sound_done`, `sound_stopped` | `play_id` |
 | camera | `set_camera` | `aspect_ratio`, `fov`, `near_z`, `far_z`, `orthographic_projection`, `orthographic_zoom`, `orthographic_mode` |
 | `"@render:"` | `clear_color` `{color}`, `draw_line` `{start_point, end_point, color}`, `draw_debug_text` `{position, text, color}`, `resize` `{width, height}`; the default render script also understands `use_fixed_fit_projection`, `use_fixed_projection`, `use_stretch_projection`, `use_camera_projection` | |
 | from `@render` | `window_resized` | `width`, `height` (received by the render script) |
-| `"@system:"` | `exit` `{code}`, `reboot`, `toggle_profile`, `toggle_physics_debug`, `set_update_frequency` `{frequency}`, `set_vsync` `{swap_interval}`, `start_record`, `stop_record`, `resume_rendering` | |
+| `"@system:"` | `exit` `{code}`, `reboot`, `toggle_profile`, `toggle_physics_debug`, `set_update_frequency` `{frequency}`, `set_vsync` `{swap_interval}`, `resume_rendering` | video capture: `start_record`/`stop_record` up to Defold 1.14.0; 1.14.1 replaced them with `recorder.start`/`recorder.stop` (desktop debug builds) |
 | GUI script | `layout_changed` | `id`, `previous_id` |
 
 Physics events can also be received centrally with `physics.set_event_listener` (events `collision_event`,
