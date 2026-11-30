@@ -20,12 +20,21 @@ const localProject = process.argv[3] ?? process.env.DEFOLD_LOCAL_PROJECT ?? '';
 const BINARY = /\.(png|jpe?g|gif|webp|ogg|wav|mp3|ttf|otf|glb|gltf|bin|dae|fbx|car|zip|jar|so|dll|exe|a|lib|icns|ico|psd|ktx|basis|xcf|pdf)$/i;
 
 const sourcesFile = path.join(corpus, 'sources.json');
-const previousSources: Record<string, string | undefined> = fs.existsSync(sourcesFile) ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : {};
+const previousSources = readSources();
 const sources: Record<string, string | undefined> = {
   save_data_project: tag,
   examples: EXAMPLES_REF,
   builtins: locateDefold().install?.sha1,
 };
+
+/** What each part was fetched from last time; nothing when the file is missing or unreadable (fetch everything). */
+function readSources(): Record<string, string | undefined> {
+  try {
+    return JSON.parse(fs.readFileSync(sourcesFile, 'utf8'));
+  } catch {
+    return {};
+  }
+}
 
 /** True when `part` is already there from the same source; a copy from another source is removed. */
 function cached(part: string, ...alsoRemove: string[]): boolean {
