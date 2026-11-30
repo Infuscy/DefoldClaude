@@ -39,6 +39,7 @@ const cases: Array<{ name: string; resource: string; text: string; rule: string;
   { name: 'game.project bool type', resource: '/game.project', text: '[display]\nhigh_dpi = yes\n', rule: 'setting-type' },
   { name: 'game.project unknown key typo', resource: '/game.project', text: '[display]\nwidht = 960\n', rule: 'unknown-setting', severity: 'warning' },
   { name: 'game.project missing main collection', resource: '/game.project', text: '[bootstrap]\nmain_collection = /main/missing.collectionc\n', rule: 'missing-resource' },
+  { name: 'negative unsigned integer', resource: '/a.atlas', text: 'margin: -1\n', rule: 'type' },
 ];
 
 describe('seeded mistakes are all caught', () => {

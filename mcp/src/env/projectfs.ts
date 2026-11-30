@@ -92,11 +92,21 @@ function safeStat(p: string): string {
 
 export type Origin = { kind: 'project'; file: string } | { kind: 'library'; zip: string; entry: string } | { kind: 'builtin'; resource: string };
 
+/**
+ * The file a resource path names inside the project, or undefined when it climbs out of the project root
+ * ("/../x"). Resource paths also come from project files, so they must not reach files outside the project.
+ */
+function projectFile(project: DefoldProject, res: string): string | undefined {
+  const file = path.join(project.root, ...res.split('/').filter(Boolean));
+  const rel = path.relative(project.root, file);
+  return rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel) ? undefined : file;
+}
+
 /** Where a resource lives, or undefined if it cannot be found. */
 export async function locateResource(project: DefoldProject, resource: string): Promise<Origin | undefined> {
   const res = resource.startsWith('/') ? resource : '/' + resource;
-  const file = path.join(project.root, ...res.split('/').filter(Boolean));
-  if (fs.existsSync(file)) return { kind: 'project', file };
+  const file = projectFile(project, res);
+  if (file && fs.existsSync(file)) return { kind: 'project', file };
   if (res.startsWith('/builtins/')) return BUILTINS.has(res) ? { kind: 'builtin', resource: res } : undefined;
   for (const lib of await loadLibraries(project)) {
     if (lib.entries.has(res)) return { kind: 'library', zip: lib.zip, entry: lib.prefix + res.slice(1) };
@@ -113,7 +123,8 @@ export function makeResourceChecker(project: DefoldProject, libs: Library[]): (r
   return (resource: string) => {
     const res = resource.startsWith('/') ? resource : '/' + resource;
     if (res.startsWith('/builtins/')) return BUILTINS.has(res) ? true : BUILTINS.size ? false : undefined;
-    if (fs.existsSync(path.join(project.root, ...res.split('/').filter(Boolean)))) return true;
+    const file = projectFile(project, res);
+    if (file && fs.existsSync(file)) return true;
     if (libs.some((l) => l.entries.has(res))) return true;
     const top = res.split('/')[1] ?? '';
     if (libs.some((l) => l.includeDirs.includes(top))) return false; // the library owning this folder lacks the file

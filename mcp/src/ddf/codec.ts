@@ -16,6 +16,7 @@ import {
   fieldSchema,
   isFloatType,
   isIntegerType,
+  isUnsignedType,
   messageForEmbeddedType,
   messageSchema,
   type FieldSchema,
@@ -209,7 +210,7 @@ export function formatScalar(value: Json, fs: FieldSchema | undefined, name = ''
         if (typeof value === 'string' && /^-?\d+$/.test(value)) return value;
         if (typeof n !== 'number' || !Number.isFinite(n)) throw new EncodeError(`Field "${name}" expects an integer.`);
         if (!Number.isInteger(n)) throw new EncodeError(`Field "${name}" expects an integer, got ${n}.`);
-        if (/^u|fixed/.test(fs.type) && n < 0) throw new EncodeError(`Field "${name}" must not be negative.`);
+        if (isUnsignedType(fs.type) && n < 0) throw new EncodeError(`Field "${name}" must not be negative.`);
         return String(n);
       }
       throw new EncodeError(`Unsupported field type ${fs.type} for "${name}".`);
