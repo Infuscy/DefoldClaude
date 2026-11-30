@@ -1,0 +1,16 @@
+name: Feature request
+description: Something the plugin should know, check or be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you were trying to do
+      description: The Defold task where Claude got stuck, guessed wrong or needed a tool it did not have.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: A new tool or option, a validation check, better skill guidance, or something else.

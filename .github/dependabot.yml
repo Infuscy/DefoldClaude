@@ -1,0 +1,30 @@
+version: 2
+updates:
+  # Runtime dependencies are bundled into plugins/defold/dist, so these PRs fail the "Bundles are up to date"
+  # check until someone runs `npm run build` on the branch and commits the new bundles.
+  - package-ecosystem: npm
+    directory: /mcp
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      runtime:
+        dependency-type: production
+      dev:
+        dependency-type: development
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci

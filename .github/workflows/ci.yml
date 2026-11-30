@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -24,3 +31,42 @@ jobs:
       - run: npm run build
       - name: Bundles are up to date
         run: git diff --exit-code -- ../plugins/defold/dist
+      - name: Plugin and marketplace manifests are valid
+        run: |
+          npx --yes @anthropic-ai/claude-code@2.1.332 plugin validate --strict ../plugins/defold
+          npx --yes @anthropic-ai/claude-code@2.1.332 plugin validate --strict ..
+
+  # The plugin is developed on Windows and handles Windows paths, file locks and project folders with spaces.
+  test-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # Users only need Node 20+ (README, engines, esbuild target). The dev tools need 22, so this job just starts the
+  # committed server bundle on Node 20 over stdio, lists its tools and calls `status`.
+  node20-smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - run: npm ci
+      - run: npx tsx scripts/smoke.ts "$RUNNER_TEMP" status
