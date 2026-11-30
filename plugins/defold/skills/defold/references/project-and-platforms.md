@@ -15,6 +15,7 @@ values, defaults included, are written to `build/<dir>/game.projectc` after a bu
 | `[engine]` | `fixed_update_frequency` (fixed_update rate), `max_time_step` |
 | `[script]` | `shared_state` (Defold 1.13 and older; 1 = all scripts share one Lua state). Removed in 1.14, where scripts always share one state |
 | `[render]` | `clear_color_red/green/blue/alpha` |
+| `[shader]` | `exclude_gles_sm100`: on by default from Defold 1.14.1, so no shaders are built for OpenGL ES 2.0 / WebGL 1.0; set `0` to support such devices |
 | `[sprite]`, `[label]`, `[factory]`, `[collectionfactory]`, `[collection]`, `[gui]`, `[particle_fx]`, `[sound]` | `max_count` and similar limits; raise them if the log says a limit was reached |
 | `[html5]` | `scale_mode` (`downscale_fit`, `fit`, `stretch`, `no_scale`), `heap_size`, `show_fullscreen_button` |
 | `[android]` | `package`, `version_code`, `minimum_sdk_version`, icons |

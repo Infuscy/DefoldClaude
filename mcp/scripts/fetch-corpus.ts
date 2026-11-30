@@ -1,7 +1,8 @@
 // Download/collect Defold text resources used by the corpus tests into test/corpus/ (gitignored).
-// Sources: Defold's editor round-trip project (save_data_project @ tag), defold/examples (CC0),
+// Sources: Defold's editor round-trip project (save_data_project @ tag), defold/examples (CC0) at EXAMPLES_REF,
 // the local editor jar's builtins, and a local project (read-only copy of its text files).
-// Usage: npx tsx scripts/fetch-corpus.ts [tag=1.14.0] [localProject=$DEFOLD_LOCAL_PROJECT]
+// Parts fetched for another tag, examples commit or Defold install are fetched again (test/corpus/sources.json).
+// Usage: npx tsx scripts/fetch-corpus.ts [tag=1.14.1] [localProject=$DEFOLD_LOCAL_PROJECT]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,9 +12,38 @@ import { ZipFile } from '../src/env/zip.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = path.resolve(here, '../test/corpus');
-const tag = process.argv[2] ?? '1.14.0';
+const tag = process.argv[2] ?? '1.14.1';
+// defold/examples at a fixed commit (2026-11-13): master also holds examples for features still in beta (text on
+// curves needs 1.14.2), which the corpus tests rightly flag against the stable release. Move it with the tag.
+const EXAMPLES_REF = 'fe32c0b73964dbc244a07cd8b4fa010df58b00e8';
 const localProject = process.argv[3] ?? process.env.DEFOLD_LOCAL_PROJECT ?? '';
 const BINARY = /\.(png|jpe?g|gif|webp|ogg|wav|mp3|ttf|otf|glb|gltf|bin|dae|fbx|car|zip|jar|so|dll|exe|a|lib|icns|ico|psd|ktx|basis|xcf|pdf)$/i;
+
+const sourcesFile = path.join(corpus, 'sources.json');
+const previousSources = readSources();
+const sources: Record<string, string | undefined> = {
+  save_data_project: tag,
+  examples: EXAMPLES_REF,
+  builtins: locateDefold().install?.sha1,
+};
+
+/** What each part was fetched from last time; nothing when the file is missing or unreadable (fetch everything). */
+function readSources(): Record<string, string | undefined> {
+  try {
+    return JSON.parse(fs.readFileSync(sourcesFile, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+/** True when `part` is already there from the same source; a copy from another source is removed. */
+function cached(part: string, ...alsoRemove: string[]): boolean {
+  const target = path.join(corpus, part);
+  if (!fs.existsSync(target)) return false;
+  if (previousSources[part] === sources[part]) return true;
+  for (const p of [part, ...alsoRemove]) fs.rmSync(path.join(corpus, p), { recursive: true, force: true });
+  return false;
+}
 
 function save(rel: string, data: Buffer | string): void {
   const dest = path.join(corpus, rel);
@@ -23,8 +53,7 @@ function save(rel: string, data: Buffer | string): void {
 
 async function fetchSaveDataProject(): Promise<void> {
   const base = 'editor/test/resources/save_data_project';
-  const target = path.join(corpus, 'save_data_project');
-  if (fs.existsSync(target)) return console.log('save_data_project: cached');
+  if (cached('save_data_project')) return console.log('save_data_project: cached');
   const listDir = (dir: string): Array<{ path: string; type: string }> =>
     JSON.parse(execFileSync('gh', ['api', `repos/defold/defold/contents/${dir}?ref=${tag}`, '--jq', '[.[] | {path, type}]'], { encoding: 'utf8' }));
   const stack = [base];
@@ -45,12 +74,11 @@ async function fetchSaveDataProject(): Promise<void> {
 }
 
 async function fetchExamples(): Promise<void> {
-  const target = path.join(corpus, 'examples');
-  if (fs.existsSync(target)) return console.log('examples: cached');
-  const zipPath = path.join(corpus, '.examples.zip');
+  if (cached('examples')) return console.log('examples: cached');
+  const zipPath = path.join(corpus, `.examples-${EXAMPLES_REF}.zip`);
   if (!fs.existsSync(zipPath)) {
     console.log('downloading defold/examples (~90 MB)…');
-    const res = await fetch('https://codeload.github.com/defold/examples/zip/refs/heads/master');
+    const res = await fetch(`https://codeload.github.com/defold/examples/zip/${EXAMPLES_REF}`);
     if (!res.ok) throw new Error(`examples: HTTP ${res.status}`);
     fs.mkdirSync(corpus, { recursive: true });
     fs.writeFileSync(zipPath, Buffer.from(await res.arrayBuffer()));
@@ -73,8 +101,7 @@ async function fetchExamples(): Promise<void> {
 }
 
 async function collectBuiltins(): Promise<void> {
-  const target = path.join(corpus, 'builtins');
-  if (fs.existsSync(target)) return console.log('builtins: cached');
+  if (cached('builtins', 'editor-templates')) return console.log('builtins: cached');
   const { install } = locateDefold();
   if (!install?.jarPath) return console.log('builtins: skipped (no Defold jar)');
   const zip = await ZipFile.open(install.jarPath);
@@ -118,3 +145,4 @@ await fetchSaveDataProject();
 await collectBuiltins();
 collectLocal();
 await fetchExamples();
+fs.writeFileSync(sourcesFile, JSON.stringify(sources, null, 1) + '\n');

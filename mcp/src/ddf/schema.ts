@@ -1,6 +1,5 @@
 // Access to the Defold resource schema generated from the engine's .proto files (scripts/gen-schema.ts).
 import schemaJson from './schema.generated.json' with { type: 'json' };
-import fieldOrderJson from './fieldorder.generated.json' with { type: 'json' };
 
 export interface FieldSchema {
   name: string;
@@ -94,34 +93,19 @@ export function shortType(f: FieldSchema): string {
   return f.kind === 'scalar' ? f.type : f.type.split('.').pop()!;
 }
 
-const learnedOrder = fieldOrderJson as unknown as Record<string, string[]>;
 const orderMemo = new Map<string, Map<string, number>>();
 
 /**
- * Position of each field when the Defold editor writes a message: field-number order, except for the few
- * message types where the editor's output (learned from editor-saved files) places later fields elsewhere.
+ * Sort key of each field when the Defold editor writes a message: its field number. The editor saves every
+ * protobuf resource through protobuf's Java TextFormat printer (pb->str in the editor's protobuf.clj), which
+ * writes fields in field-number order. (Some files in Defold's own save_data_project test project place newer
+ * fields elsewhere by hand; that test compares parsed data, not text.)
  */
 export function fieldRank(message: string): Map<string, number> {
   let ranks = orderMemo.get(message);
-  if (ranks) return ranks;
-  const schemaNames = (messageSchema(message)?.fields ?? []).map((f) => f.name);
-  const learned = learnedOrder[message] ?? [];
-  const order = [...learned];
-  for (let i = 0; i < schemaNames.length; i++) {
-    const n = schemaNames[i]!;
-    if (order.includes(n)) continue;
-    // Insert after the closest preceding schema field that is already placed.
-    let at = 0;
-    for (let j = i - 1; j >= 0; j--) {
-      const k = order.indexOf(schemaNames[j]!);
-      if (k >= 0) {
-        at = k + 1;
-        break;
-      }
-    }
-    order.splice(at, 0, n);
+  if (!ranks) {
+    ranks = new Map((messageSchema(message)?.fields ?? []).map((f) => [f.name, f.number]));
+    orderMemo.set(message, ranks);
   }
-  ranks = new Map(order.map((n, i) => [n, i]));
-  orderMemo.set(message, ranks);
   return ranks;
 }

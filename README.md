@@ -5,7 +5,7 @@ A Claude Code plugin that makes Claude effective at building games with the [Def
 > **Unofficial.** This is a community project. It is not affiliated with, endorsed by or supported by the Defold
 > Foundation; "Defold" is used only to say which engine the plugin works with.
 >
-> **Status: experimental.** Developed and tested on Windows 11 with Defold 1.14.0. Version 0.2.7 is the Defold
+> **Status: experimental.** Developed and tested on Windows 11 with Defold 1.14.1. Version 0.2.7 is the Defold
 > tooling used in the [game-engine benchmark](https://infuscy.github.io/claude-code-2d-engines/) of 28 October 2026.
 
 | Without it, Claude… | With it, Claude… |

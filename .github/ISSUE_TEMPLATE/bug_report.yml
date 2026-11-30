@@ -33,7 +33,7 @@ body:
     id: defold-version
     attributes:
       label: Defold version
-      placeholder: 1.14.0
+      placeholder: 1.14.1
   - type: dropdown
     id: backend
     attributes:

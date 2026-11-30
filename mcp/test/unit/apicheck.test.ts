@@ -79,8 +79,16 @@ describe('unknown API members', () => {
   });
 
   it('accepts documented members, enum values, nested tables and members the engine has without documenting them', async () => {
-    const code = init('  go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(), go.EASING_LINEAR, 1)\n  local p = b2d.body.get_position(body)\n  local r = math.mod(7, 2)\n  msg.post(".", "x")');
+    const code = init('  go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(), go.EASING_LINEAR, 1)\n  local p = b2d.body.get_position(body)\n  local r = math.mod(7, 2)\n  local n = table.getn({}) + #table.move({}, 1, 0, 1, {})\n  msg.post(".", "x")');
     expect(await check({ '/a.script': code })).toEqual([]);
+  });
+
+  it('accepts an undocumented member only in the versions that still have it', async () => {
+    const files = { '/a.script': init('  sys.set_debugger_lightweight_hook(nil)') };
+    expect(await check(files, { names: apiNames(ELEMENTS, [], '1.14.0') })).toEqual([]);
+    expect(await check(files, { names: apiNames(ELEMENTS, [], 'unknown') })).toEqual([]);
+    expect(found(await check(files, { names: apiNames(ELEMENTS, [], '1.14.1') }))).toEqual(['2 sys.set_debugger_lightweight_hook']);
+    expect(found(await check(files, { names: apiNames(ELEMENTS, [], '1.20.0') }))).toEqual(['2 sys.set_debugger_lightweight_hook']);
   });
 
   it('leaves locals and parameters that share a name with an API table alone', async () => {

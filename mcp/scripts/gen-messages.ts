@@ -10,8 +10,9 @@ import { locateDefold } from '../src/env/locate.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, '../src/lua/messages.generated.json');
 
-// Engine messages the API docs do not list (system/render sockets, camera → render script).
-const UNDOCUMENTED = ['set_view_projection', 'draw_text', 'start_record', 'stop_record'];
+// Engine messages the API docs do not list (render socket, camera → render script). Defold 1.14.1 replaced the
+// @system start_record/stop_record messages with the recorder module.
+const UNDOCUMENTED = ['set_view_projection', 'draw_text'];
 
 const { install } = locateDefold();
 if (!install) throw new Error('Defold not found');
