@@ -85,6 +85,11 @@ export function isIntegerType(t: string): boolean {
   return /^(u?int(32|64)|s?fixed(32|64)|sint(32|64))$/.test(t);
 }
 
+/** uint32/64 and fixed32/64; sint* and sfixed* are signed. */
+export function isUnsignedType(t: string): boolean {
+  return /^(uint|fixed)(32|64)$/.test(t);
+}
+
 export function shortType(f: FieldSchema): string {
   return f.kind === 'scalar' ? f.type : f.type.split('.').pop()!;
 }

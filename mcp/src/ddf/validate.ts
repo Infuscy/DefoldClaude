@@ -2,7 +2,7 @@
 // (unique ids, valid parent/child links, GUI names, resource references).
 import type { Issue, Severity } from '../runtime/issues.js';
 import { closest, embeddedTypeFor, isEmbeddedDataField } from './codec.js';
-import { enumSchema, fieldSchema, messageForEmbeddedType, messageForResource, messageSchema, type FieldSchema } from './schema.js';
+import { enumSchema, fieldSchema, isUnsignedType, messageForEmbeddedType, messageForResource, messageSchema, type FieldSchema } from './schema.js';
 import { parseTextFormat, TextFormatError, type FieldNode, type MessageValue, type Value } from './textformat.js';
 
 export interface DdfContext {
@@ -136,7 +136,7 @@ function checkValue(f: FieldNode, fs: FieldSchema, parentType: string, parent: M
         break;
       default:
         if (s.type !== 'number' || !/^-?(\d+|0x[0-9a-f]+)$/i.test(s.text)) push(w, 'error', f.line, `"${f.name}" expects an integer`, 'type');
-        else if (/^u|fixed/.test(fs.type) && s.text.startsWith('-')) push(w, 'error', f.line, `"${f.name}" must not be negative`, 'type');
+        else if (isUnsignedType(fs.type) && s.text.startsWith('-')) push(w, 'error', f.line, `"${f.name}" must not be negative`, 'type');
     }
   }
   // Embedded documents.

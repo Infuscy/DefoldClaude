@@ -56,7 +56,9 @@ export function findTemplate(templates: ProjectTemplate[], wanted: string): Proj
 /** Extract a template into `dest` (must be empty or missing) and set its title. Returns the files written. */
 export async function createFromTemplate(install: DefoldInstall, template: ProjectTemplate, dest: string, title?: string): Promise<string[]> {
   if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error(`${dest} is not empty. Choose a new or empty folder.`);
-  const tmp = path.join(os.tmpdir(), `defold-template-${process.pid}-${Date.now()}.zip`);
+  // A private folder (mkdtemp), so nobody else on the machine can plant or swap the zip before it is extracted.
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'defold-template-'));
+  const tmp = path.join(tmpDir, 'template.zip');
   try {
     if (template.bundled && install.jarPath) {
       const jar = await openJar(install);
@@ -70,7 +72,7 @@ export async function createFromTemplate(install: DefoldInstall, template: Proje
     if (title) setProjectTitle(path.join(dest, 'game.project'), title);
     return written;
   } finally {
-    await fsp.rm(tmp, { force: true });
+    await fsp.rm(tmpDir, { recursive: true, force: true });
   }
 }
 
